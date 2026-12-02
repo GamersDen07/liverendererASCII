@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bad Apple ASCII</title>
+<style>
+  html, body { margin: 0; background: #000; color: #fff; font-family: system-ui, sans-serif; }
+  body { padding: 10px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  button, select, label.file {
+    background: #1a1a1a; color: #fff; border: 1px solid #444;
+    padding: 10px 18px; border-radius: 10px; font-size: 16px;
+  }
+  #run { background: #1f9d6b; border-color: #1f9d6b; font-weight: 600; }
+  #run:disabled { opacity: .4; }
+  input[type=file] { display: none; }
+  .s { color: #999; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+  #msg { color: #999; font-size: 13px; margin: 4px 0 8px; }
+  canvas { width: 100%; display: block; background: #000; }
+  video { display: none; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button id="run" disabled>Run</button>
+  <select id="times">
+    <option value="1">1 time</option>
+    <option value="2">2 times</option>
+  </select>
+  <label class="file" id="pick" style="display:none">Choose video
+    <input id="file" type="file" accept="video/*">
+  </label>
+  <div class="s">Detail
+    <input id="cols" type="range" min="40" max="200" value="110">
+    <span id="colsVal">110</span>
+  </div>
+</div>
+<div id="msg">Loading bad_apple.mp4...</div>
+
+<video id="vid" playsinline preload="auto" src="bad_apple.mp4"></video>
+<canvas id="out"></canvas>
+<canvas id="src" style="display:none"></canvas>
+
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var vid = $("vid"), out = $("out"), src = $("src");
+  var octx = out.getContext("2d");
+  var sctx = src.getContext("2d", { willReadFrequently: true });
+  var runBtn = $("run"), pick = $("pick"), fileEl = $("file");
+  var colsEl = $("cols"), colsVal = $("colsVal"), msg = $("msg");
+
+  var RAMP = " .:-=+*#%@";   // dark -> bright
+  var cols = 110, rows = 60, ch = 10;
+  var played = 0;
+
+  function setup() {
+    cols = +colsEl.value;
+    colsVal.textContent = cols;
+    var dpr = window.devicePixelRatio || 1;
+    var W = (document.documentElement.clientWidth - 20) * dpr;
+    octx.font = "100px monospace";
+    var aspect = octx.measureText("M").width / 100;   // char width / height
+    var ratio = vid.videoWidth ? vid.videoHeight / vid.videoWidth : 0.75;
+    var fs = (W / cols) / aspect;
+    ch = fs;
+    rows = Math.max(1, Math.round(cols * ratio * aspect));
+    out.width = Math.round(W);
+    out.height = Math.round(rows * ch);
+    src.width = cols;
+    src.height = rows;
+    sctx.imageSmoothingQuality = "high";
+    octx.font = fs + "px monospace";
+    octx.textBaseline = "top";
+  }
+
+  function fail(text) {
+    msg.textContent = text;
+    pick.style.display = "";
+  }
+
+  function draw() {
+    if (vid.readyState < 2) return;
+    sctx.drawImage(vid, 0, 0, cols, rows);
+    var d;
+    try { d = sctx.getImageData(0, 0, cols, rows).data; }
+    catch (e) { fail("Browser blocked reading the video. Tap Choose video and pick the file."); return; }
+    octx.fillStyle = "#000";
+    octx.fillRect(0, 0, out.width, out.height);
+    octx.fillStyle = "#fff";
+    var n = RAMP.length - 1, i = 0;
+    for (var y = 0; y < rows; y++) {
+      var line = "";
+      for (var x = 0; x < cols; x++) {
+        line += RAMP[((d[i] * n + 127) / 255) | 0];
+        i += 4;
+      }
+      octx.fillText(line, 0, y * ch);
+    }
+... (60 lines left)
+
