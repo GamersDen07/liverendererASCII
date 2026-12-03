@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bad Apple ASCII (PC)</title>
+<style>
+  html, body { margin: 0; background: #000; color: #fff; font-family: system-ui, sans-serif; }
+  body { padding: 16px; }
+  #wrap { max-width: 1280px; margin: 0 auto; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+  button, select, label.file {
+    background: #1a1a1a; color: #fff; border: 1px solid #444;
+    padding: 10px 20px; border-radius: 10px; font-size: 16px; cursor: pointer;
+  }
+  button:hover, label.file:hover, select:hover { border-color: #888; }
+  #run { background: #1f9d6b; border-color: #1f9d6b; font-weight: 600; }
+  #run:disabled { opacity: .4; cursor: default; }
+  input[type=file] { display: none; }
+  .s { color: #999; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  #msg { color: #999; font-size: 13px; margin: 4px 0 10px; }
+  .hint { color: #666; font-size: 12px; margin-top: 10px; }
+  canvas { width: 100%; display: block; background: #000; }
+  #stage:fullscreen { display: flex; align-items: center; justify-content: center; background: #000; }
+  #stage:fullscreen canvas { width: auto; max-width: 100%; max-height: 100%; }
+  video { display: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="bar">
+    <button id="run" disabled>Run</button>
+    <select id="times">
+      <option value="1">1 time</option>
+      <option value="2">2 times</option>
+    </select>
+    <label class="file">Choose video
+      <input id="file" type="file" accept="video/*">
+    </label>
+    <button id="full">Fullscreen</button>
+    <div class="s">Detail
+      <input id="cols" type="range" min="40" max="300" value="160">
+      <span id="colsVal">160</span>
+    </div>
+  </div>
+  <div id="msg">Click Choose video and pick your Bad Apple .mp4, then click Run.</div>
+
+  <div id="stage"><canvas id="out"></canvas></div>
+  <div class="hint">Shortcuts: Space = Run/Pause, F = Fullscreen</div>
+</div>
+
+<video id="vid" playsinline preload="auto" src="bad_apple.mp4"></video>
+<canvas id="src" style="display:none"></canvas>
+
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var vid = $("vid"), out = $("out"), src = $("src"), stage = $("stage");
+  var octx = out.getContext("2d");
+  var sctx = src.getContext("2d", { willReadFrequently: true });
+  var runBtn = $("run"), fileEl = $("file"), fullBtn = $("full");
+  var colsEl = $("cols"), colsVal = $("colsVal"), msg = $("msg");
+
+  var RAMP = " .:-=+*#%@";   // dark -> bright
+  var cols = 160, rows = 60, ch = 10;
+  var played = 0;
+
+  function setup() {
+    cols = +colsEl.value;
+    colsVal.textContent = cols;
+    var dpr = window.devicePixelRatio || 1;
+    var isFull = !!document.fullscreenElement;
+    var availW = isFull ? window.innerWidth : Math.min($("wrap").clientWidth, 1280);
+    var availH = isFull ? window.innerHeight : 99999;
+    var W = availW * dpr;
+    octx.font = "100px monospace";
+    var aspect = octx.measureText("M").width / 100;   // char width / height
+    var ratio = vid.videoWidth ? vid.videoHeight / vid.videoWidth : 0.75;
+    var fs = (W / cols) / aspect;
+    rows = Math.max(1, Math.round(cols * ratio * aspect));
+    // in fullscreen, shrink so the whole picture fits the screen height
+    if (isFull && rows * fs > availH * dpr) {
+      fs = (availH * dpr) / rows;
+      W = fs * aspect * cols;
+    }
+    ch = fs;
+    out.width = Math.round(W);
+    out.height = Math.round(rows * ch);
+    src.width = cols;
+    src.height = rows;
+    sctx.imageSmoothingQuality = "high";
+    octx.font = fs + "px monospace";
+    octx.textBaseline = "top";
+  }
+
+  function draw() {
+    if (vid.readyState < 2) return;
+    sctx.drawImage(vid, 0, 0, cols, rows);
+    var d;
+    try { d = sctx.getImageData(0, 0, cols, rows).data; }
+    catch (e) { msg.textContent = "Browser blocked reading the video. Click Choose video and pick the file."; return; }
+    octx.fillStyle = "#000";
+    octx.fillRect(0, 0, out.width, out.height);
+    octx.fillStyle = "#fff";
+    var n = RAMP.length - 1, i = 0;
+    for (var y = 0; y < rows; y++) {
+      var line = "";
+      for (var x = 0; x < cols; x++) {
+        line += RAMP[((d[i] * n + 127) / 255) | 0];
+        i += 4;
+      }
+      octx.fillText(line, 0, y * ch);
+    }
+  }
+
+  function loop() {
+    draw();
+    if (!vid.paused && !vid.ended) {
+      if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback(loop);
+      else requestAnimationFrame(loop);
+    }
+  }
+
+  function toggle() {
+    if (runBtn.disabled) return;
+    if (vid.paused) {
+      if (vid.ended) { vid.currentTime = 0; played = 0; }
+      vid.play();
+      runBtn.textContent = "Pause";
+      loop();
+    } else {
+      vid.pause();
+      runBtn.textContent = "Run";
+    }
+  }
+
+  vid.addEventListener("loadeddata", function () {
+    setup(); draw();
+    runBtn.disabled = false;
+    msg.textContent = "Ready. Click Run.";
+  });
+
+  vid.addEventListener("error", function () {
+    msg.textContent = "No video loaded yet. Click Choose video and pick your Bad Apple .mp4.";
+  });
+
+  fileEl.addEventListener("change", function () {
+    var f = fileEl.files[0];
+    if (!f) return;
+    vid.src = URL.createObjectURL(f);
+    vid.load();
+    msg.textContent = "Loading " + f.name + "...";
+  });
+
+  runBtn.addEventListener("click", toggle);
+
+  fullBtn.addEventListener("click", function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (stage.requestFullscreen) stage.requestFullscreen();
+  });
+
+  document.addEventListener("fullscreenchange", function () { setup(); draw(); });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
+    if (e.code === "Space") { e.preventDefault(); toggle(); }
+    else if (e.key === "f" || e.key === "F") fullBtn.click();
+  });
+
+  vid.addEventListener("ended", function () {
+    played++;
+    if (played < +$("times").value) {
+      vid.currentTime = 0;   // play again
+      vid.play();
+      loop();
+    } else {
+      played = 0;
+      runBtn.textContent = "Run";
+    }
+  });
+
+  colsEl.addEventListener("input", function () { setup(); draw(); });
+  window.addEventListener("resize", function () { setup(); draw(); });
+  setup();
+})();
+</script>
+</body>
+</html>
