@@ -7,7 +7,7 @@
 ![Platform](https://img.shields.io/badge/platform-PC%20%7C%20Mobile-blue)
 ![Demo](https://img.shields.io/badge/demo-Bad%20Apple!!-black)
 
-A lightweight, browser-based live ASCII video renderer designed for **Bad Apple!!** and high-contrast monochrome videos. It converts video frames into crisp text characters (using `@` for dense contrast) directly in your browser.
+A lightweight, browser-based live ASCII video renderer designed for **videos!!** and high-contrast monochrome videos. It converts video frames into crisp text characters (using `@` for dense contrast) directly in your browser.
 
 **Demo Video:** [Bad Apple running on browser](https://youtu.be/w4AjV9UlHk4)
 
